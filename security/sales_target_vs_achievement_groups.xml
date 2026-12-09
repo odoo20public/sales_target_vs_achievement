@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- MODULE CATEGORY -->
+    <record id="module_sales_target" model="ir.module.category">
+        <field name="name">Sales Target and Achievement</field>
+        <field name="description">User access rights</field>
+        <field name="sequence">20</field>
+    </record>
+
+    <!-- ADMIN PRIVILEGE -->
+    <record id="sales_target_admin" model="res.groups.privilege">
+        <field name="name">Sales Target Admin</field>
+        <field name="category_id" ref="module_sales_target"/>
+    </record>
+
+    <!-- USER PRIVILEGE -->
+    <record id="sales_target_user" model="res.groups.privilege">
+        <field name="name">Sales Target User</field>
+        <field name="category_id" ref="module_sales_target"/>
+    </record>
+
+    <!-- ACTUAL ADMIN SECURITY GROUP -->
+    <record id="group_sales_target_admin" model="res.groups">
+        <field name="name">Sales Target Admin</field>
+        <field name="privilege_id" ref="sales_target_admin"/>
+    </record>
+
+    <!-- ACTUAL USER SECURITY GROUP -->
+    <record id="group_sales_target_user" model="res.groups">
+        <field name="name">Sales Target User</field>
+        <field name="privilege_id" ref="sales_target_user"/>
+    </record>
+
+</odoo>

@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_target_landscape" model="report.paperformat">
+        <field name="name">Target Landscape</field>
+        <field name="default" eval="True"/>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">25</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">5</field>
+        <field name="margin_right">5</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">8</field>
+    </record>
+
+
+    <record id="action_report_target_achieve_portrait" model="ir.actions.report">
+        <field name="name">Target vs Achievement</field>
+        <field name="model">target.achieve</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sales_target_vs_achievement.report_target_portrait</field>
+        <field name="binding_model_id" ref="model_target_achieve"/>
+        <field name="binding_type">report</field>
+    </record>
+
+
+    <record id="action_report_target_achieve_landscape" model="ir.actions.report">
+        <field name="name">Target vs Achievement Landscape</field>
+        <field name="model">target.achieve</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sales_target_vs_achievement.report_target_landscape</field>
+        <field name="paperformat_id" ref="paperformat_target_landscape"/>
+        <field name="binding_model_id" ref="model_target_achieve"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_target_portrait">
+        <t t-call="sales_target_vs_achievement.report_target_template"/>
+    </template>
+
+    <template id="report_target_landscape">
+        <t t-call="sales_target_vs_achievement.report_target_template"/>
+    </template>
+
+    <template id="report_target_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <div class="page">
+
+                        <style>
+                            .table-tiny { font-size: 8px; width: 100%; margin-top: 15px;}
+                            .table-tiny th, .table-tiny td { padding: 4px !important; border: 1px solid #dee2e6; }
+                            .month-header { text-align: center; font-weight: bold; }
+                            .col-num { text-align: right; white-space: nowrap; }
+
+                            /* Custom Colors */
+                            .bg-light-green { background-color: #d4edda !important; }
+                            .bg-dark-green { background-color: #c3e6cb !important; }
+                            .bg-name-yellow { background-color: #fff3cd !important; }
+                            .bg-lavender { background-color: #e6e6fa !important; }
+                            .bg-excel-blue { background-color: #4472c4 !important; color: white !important; }
+                            .bg-salesperson-group { background-color: #f0f0f0 !important; color: #4472c4 !important; font-size: 10px !important; }
+                        </style>
+
+                        <br/><br/><br/><br/>
+                        <h3 class="text-center text-uppercase fw-bold mb-1">Target vs Achievement Analysis</h3>
+                        <h5 class="text-center fw-bold text-muted mb-4">
+                            <t t-if="doc.period_type == 'yearly'">
+                                For the Year: <span t-esc="doc.year"/>
+                            </t>
+                            <t t-else="">
+                                For the Month: <span t-esc="dict(doc.fields_get(allfields=['month'])['month']['selection'])[doc.month]"/> <span t-esc="doc.year"/>
+                            </t>
+                        </h5>
+
+                        <!-- ============================================== -->
+                        <!-- LAYOUT 1: MONTHLY PORTRAIT-STYLE               -->
+                        <!-- ============================================== -->
+                        <t t-if="doc.period_type == 'monthly'">
+                            <table class="table table-sm table-bordered mt-2 table-tiny">
+                                <thead class="bg-light-green">
+                                    <tr>
+                                        <th class="text-center">Sl.no</th>
+                                        <th class="text-start">Name / Product</th>
+
+                                        <t t-if="doc.target_type in ('product', 'user_product')">
+                                            <th class="text-end">Unit Price</th>
+                                            <th class="text-end">Tgt Qty</th>
+                                            <th class="text-end">Sold Qty</th>
+                                            <th class="text-end">Shortage</th>
+                                        </t>
+
+                                        <th class="text-end">Tgt Amount</th>
+                                        <th class="text-end">Amt Achieved</th>
+                                        <th class="text-end">Achieved %</th>
+
+                                        <t t-if="doc.target_type in ('product', 'user_product')">
+                                            <th class="text-end">Tgt Margin</th>
+                                            <th class="text-end">Ach Margin</th>
+                                            <th class="text-end">Margin %</th>
+                                        </t>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-set="sl_no" t-value="1"/>
+                                    <t t-set="tot_tgt" t-value="0.0"/>
+                                    <t t-set="tot_ach" t-value="0.0"/>
+                                    <t t-set="tot_qty_tgt" t-value="0.0"/>
+                                    <t t-set="tot_qty_ach" t-value="0.0"/>
+                                    <t t-set="tot_shortage" t-value="0.0"/>
+                                    <t t-set="tot_tgt_margin" t-value="0.0"/>
+                                    <t t-set="tot_ach_margin" t-value="0.0"/>
+                                    <t t-set="current_salesperson" t-value="''"/>
+
+                                    <t t-set="all_lines" t-value="doc.target_line_ids if doc.target_type != 'user_product' else doc.salesperson_plan_ids.mapped('product_line_ids')"/>
+
+                                    <t t-foreach="all_lines" t-as="line">
+                                        <t t-if="line.target_amount &gt; 0 or line.target_qty &gt; 0">
+
+                                            <!-- NEW: Salesperson Grouping Sub-header -->
+                                            <t t-if="doc.target_type == 'user_product' and current_salesperson != line.user_plan_id.user_id.name">
+                                                <t t-set="current_salesperson" t-value="line.user_plan_id.user_id.name"/>
+                                                <tr class="bg-salesperson-group">
+                                                    <td colspan="12" class="text-start fw-bold">
+                                                        Salesperson: <span t-esc="current_salesperson"/>
+                                                    </td>
+                                                </tr>
+                                            </t>
+
+                                            <tr>
+                                                <td class="text-center"><span t-esc="sl_no"/></td>
+                                                <td class="text-start bg-name-yellow fw-bold">
+                                                    <t t-if="doc.target_type == 'user'"><span t-esc="line.user_id.name"/></t>
+                                                    <t t-elif="doc.target_type == 'team'"><span t-esc="line.team_id.name"/></t>
+                                                    <t t-elif="doc.target_type == 'product'"><span t-esc="line.product_id.name"/></t>
+                                                    <!-- REMOVED: Salesperson name from product line to keep it clean -->
+                                                    <t t-elif="doc.target_type == 'user_product'">
+                                                        <span t-esc="line.product_id.name"/>
+                                                    </t>
+                                                </td>
+
+                                                <t t-if="doc.target_type in ('product', 'user_product')">
+                                                    <td class="text-end"><span t-esc="line.unit_price" t-options='{"widget": "float", "precision": 2}'/></td>
+                                                    <td t-attf-class="text-end {{ 'bg-lavender' if line.target_qty == 0 else '' }}">
+                                                        <span t-esc="line.target_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                    </td>
+                                                    <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_qty == 0 else '' }}">
+                                                        <span t-esc="line.achieved_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                    </td>
+                                                    <td t-attf-class="text-end {{ 'bg-lavender' if line.shortage_qty == 0 else '' }}">
+                                                        <span t-esc="line.shortage_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                    </td>
+
+                                                    <t t-set="tot_qty_tgt" t-value="tot_qty_tgt + line.target_qty"/>
+                                                    <t t-set="tot_qty_ach" t-value="tot_qty_ach + line.achieved_qty"/>
+                                                    <t t-set="tot_shortage" t-value="tot_shortage + line.shortage_qty"/>
+                                                </t>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.target_amount == 0 else '' }}">
+                                                    <span t-esc="line.target_amount" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_amount == 0 else '' }}">
+                                                    <span t-esc="line.achieved_amount" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.achievement_percentage == 0 else '' }}">
+                                                    <span t-esc="line.achievement_percentage * 100" t-options='{"widget": "float", "precision": 2}'/>%
+                                                </td>
+
+                                                <t t-if="doc.target_type in ('product', 'user_product')">
+                                                    <td t-attf-class="text-end {{ 'bg-lavender' if line.target_margin == 0 else '' }}">
+                                                        <span t-esc="line.target_margin" t-options='{"widget": "float", "precision": 2}'/>
+                                                    </td>
+                                                    <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_margin == 0 else '' }}">
+                                                        <span t-esc="line.achieved_margin" t-options='{"widget": "float", "precision": 2}'/>
+                                                    </td>
+                                                    <td t-attf-class="text-end {{ 'bg-lavender' if line.margin_percentage == 0 else '' }}">
+                                                        <span t-esc="line.margin_percentage * 100" t-options='{"widget": "float", "precision": 2}'/>%
+                                                    </td>
+                                                    <t t-set="tot_tgt_margin" t-value="tot_tgt_margin + line.target_margin"/>
+                                                    <t t-set="tot_ach_margin" t-value="tot_ach_margin + line.achieved_margin"/>
+                                                </t>
+
+                                                <t t-set="sl_no" t-value="sl_no + 1"/>
+                                                <t t-set="tot_tgt" t-value="tot_tgt + line.target_amount"/>
+                                                <t t-set="tot_ach" t-value="tot_ach + line.achieved_amount"/>
+                                            </tr>
+                                        </t>
+                                    </t>
+
+                                    <t t-set="total_perc" t-value="(tot_qty_ach / tot_qty_tgt) * 100 if tot_qty_tgt &gt; 0 else 0.0" t-if="doc.target_type in ('product', 'user_product')"/>
+                                    <t t-set="total_perc" t-value="(tot_ach / tot_tgt) * 100 if tot_tgt &gt; 0 else 0.0" t-if="doc.target_type not in ('product', 'user_product')"/>
+                                    <t t-set="total_margin_perc" t-value="(tot_ach_margin / tot_tgt_margin) * 100 if tot_tgt_margin &gt; 0 else 0.0"/>
+
+                                    <tr style="font-weight: bold;" class="bg-light-green">
+                                        <t t-if="doc.target_type in ('product', 'user_product')">
+                                            <td colspan="3" class="text-end pe-3">Total</td>
+                                            <td class="text-end"><span t-esc="tot_qty_tgt" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="tot_qty_ach" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="tot_shortage" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="tot_tgt" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="tot_ach" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="total_perc" t-options='{"widget": "float", "precision": 2}'/>%</td>
+                                            <td class="text-end"><span t-esc="tot_tgt_margin" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="tot_ach_margin" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="total_margin_perc" t-options='{"widget": "float", "precision": 2}'/>%</td>
+                                        </t>
+                                        <t t-else="">
+                                            <td colspan="2" class="text-end pe-3">Total</td>
+                                            <td class="text-end"><span t-esc="tot_tgt" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="tot_ach" t-options='{"widget": "float", "precision": 2}'/></td>
+                                            <td class="text-end"><span t-esc="total_perc" t-options='{"widget": "float", "precision": 2}'/>%</td>
+                                        </t>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <!-- ============================================== -->
+                        <!-- LAYOUT 2: 12-MONTH HORIZONTAL MATRIX (USER & TEAM)  -->
+                        <!-- ============================================== -->
+                        <t t-if="doc.period_type == 'yearly' and doc.target_type not in ('product', 'user_product')">
+                            <table class="table table-tiny mt-2">
+                                <thead class="bg-light-green">
+                                    <tr>
+                                        <th rowspan="2" class="align-middle text-center" style="width: 2%;">Sl.no</th>
+                                        <th rowspan="2" class="align-middle text-start" style="width: 10%;">Name</th>
+                                        <t t-foreach="['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']" t-as="m_name">
+                                            <th colspan="3" class="month-header bg-light-green"><t t-esc="m_name"/></th>
+                                        </t>
+                                        <th colspan="3" class="month-header bg-dark-green">Year Total</th>
+                                    </tr>
+                                    <tr>
+                                        <t t-foreach="range(12)" t-as="i">
+                                            <th class="col-num bg-light-green">Tgt</th>
+                                            <th class="col-num bg-light-green">Ach</th>
+                                            <th class="col-num bg-light-green">%</th>
+                                        </t>
+                                        <th class="col-num bg-dark-green">Tgt</th>
+                                        <th class="col-num bg-dark-green">Ach</th>
+                                        <th class="col-num bg-dark-green">%</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-set="sl_no" t-value="1"/>
+                                    <t t-foreach="yearly_data[doc.id]" t-as="r">
+                                        <tr>
+                                            <td class="text-center"><span t-esc="sl_no"/></td>
+                                            <td class="text-start font-weight-bold bg-name-yellow"><span t-esc="r['name']"/></td>
+
+                                            <t t-foreach="r['months']" t-as="m">
+                                                <td t-attf-class="col-num {{ 'bg-lavender' if m['tgt'] == 0 else '' }}">
+                                                    <span t-esc="m['tgt']" t-options='{"widget": "float", "precision": 0}'/>
+                                                </td>
+                                                <td t-attf-class="col-num {{ 'bg-lavender' if m['ach'] == 0 else '' }}">
+                                                    <span t-esc="m['ach']" t-options='{"widget": "float", "precision": 0}'/>
+                                                </td>
+                                                <td t-attf-class="col-num {{ 'bg-lavender' if m['perc'] == 0 else '' }}">
+                                                    <span t-esc="m['perc']" t-options='{"widget": "float", "precision": 0}'/>%
+                                                </td>
+                                            </t>
+
+                                            <td t-attf-class="col-num font-weight-bold {{ 'bg-lavender' if r['total_tgt'] == 0 else 'bg-dark-green' }}">
+                                                <span t-esc="r['total_tgt']" t-options='{"widget": "float", "precision": 0}'/>
+                                            </td>
+                                            <td t-attf-class="col-num font-weight-bold {{ 'bg-lavender' if r['total_ach'] == 0 else 'bg-dark-green' }}">
+                                                <span t-esc="r['total_ach']" t-options='{"widget": "float", "precision": 0}'/>
+                                            </td>
+                                            <td t-attf-class="col-num font-weight-bold {{ 'bg-lavender' if r['total_perc'] == 0 else 'bg-dark-green' }}">
+                                                <span t-esc="r['total_perc']" t-options='{"widget": "float", "precision": 0}'/>%
+                                            </td>
+                                        </tr>
+                                        <t t-set="sl_no" t-value="sl_no + 1"/>
+                                    </t>
+
+                                    <!-- Matrix Footer -->
+                                    <tr style="font-weight: bold;">
+                                        <td colspan="2" class="text-end pe-3 bg-light-green">Grand Total</td>
+                                        <t t-foreach="range(12)" t-as="i">
+                                            <t t-set="sum_tgt" t-value="sum(r['months'][i]['tgt'] for r in yearly_data[doc.id])"/>
+                                            <t t-set="sum_ach" t-value="sum(r['months'][i]['ach'] for r in yearly_data[doc.id])"/>
+                                            <t t-set="sum_perc" t-value="(sum_ach / sum_tgt * 100.0) if sum_tgt > 0 else 0.0"/>
+
+                                            <td t-attf-class="col-num {{ 'bg-lavender' if sum_tgt == 0 else 'bg-light-green' }}">
+                                                <span t-esc="sum_tgt" t-options='{"widget": "float", "precision": 0}'/>
+                                            </td>
+                                            <td t-attf-class="col-num {{ 'bg-lavender' if sum_ach == 0 else 'bg-light-green' }}">
+                                                <span t-esc="sum_ach" t-options='{"widget": "float", "precision": 0}'/>
+                                            </td>
+                                            <td t-attf-class="col-num {{ 'bg-lavender' if sum_perc == 0 else 'bg-light-green' }}">
+                                                <span t-esc="sum_perc" t-options='{"widget": "float", "precision": 0}'/>%
+                                            </td>
+                                        </t>
+
+                                        <t t-set="grand_tgt" t-value="sum(r['total_tgt'] for r in yearly_data[doc.id])"/>
+                                        <t t-set="grand_ach" t-value="sum(r['total_ach'] for r in yearly_data[doc.id])"/>
+                                        <t t-set="grand_perc" t-value="(grand_ach / grand_tgt * 100.0) if grand_tgt > 0 else 0.0"/>
+
+                                        <td t-attf-class="col-num {{ 'bg-lavender' if grand_tgt == 0 else 'bg-dark-green' }}">
+                                            <span t-esc="grand_tgt" t-options='{"widget": "float", "precision": 0}'/>
+                                        </td>
+                                        <td t-attf-class="col-num {{ 'bg-lavender' if grand_ach == 0 else 'bg-dark-green' }}">
+                                            <span t-esc="grand_ach" t-options='{"widget": "float", "precision": 0}'/>
+                                        </td>
+                                        <td t-attf-class="col-num {{ 'bg-lavender' if grand_perc == 0 else 'bg-dark-green' }}">
+                                            <span t-esc="grand_perc" t-options='{"widget": "float", "precision": 0}'/>%
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <!-- ============================================== -->
+                        <!-- LAYOUT 3: YEARLY FLAT SUMMARY (PRODUCTS ONLY)  -->
+                        <!-- ============================================== -->
+                        <t t-if="doc.period_type == 'yearly' and doc.target_type in ('product', 'user_product')">
+                            <table class="table table-sm table-bordered mt-2 table-tiny">
+                                <thead class="bg-excel-blue">
+                                    <tr>
+                                        <th class="text-center text-white border-white">Sl.no</th>
+                                        <th class="text-start text-white border-white">Product Name</th>
+                                        <th class="text-end text-white border-white">Unit Price</th>
+                                        <th class="text-end text-white border-white">Target Amount</th>
+                                        <th class="text-end text-white border-white">Target Quantity</th>
+                                        <th class="text-end text-white border-white">Achieved Quantity</th>
+                                        <th class="text-end text-white border-white">Achieved Amount</th>
+                                        <th class="text-end text-white border-white">Shortage Qty</th>
+                                        <th class="text-end text-white border-white">Achievement %</th>
+                                        <th class="text-end text-white border-white">Target Margin</th>
+                                        <th class="text-end text-white border-white">Ach Margin</th>
+                                        <th class="text-end text-white border-white">Margin %</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-set="sl_no" t-value="1"/>
+                                    <t t-set="tot_tgt_amt" t-value="0.0"/>
+                                    <t t-set="tot_tgt_qty" t-value="0.0"/>
+                                    <t t-set="tot_ach_qty" t-value="0.0"/>
+                                    <t t-set="tot_ach_amt" t-value="0.0"/>
+                                    <t t-set="tot_shortage" t-value="0.0"/>
+                                    <t t-set="tot_tgt_margin" t-value="0.0"/>
+                                    <t t-set="tot_ach_margin" t-value="0.0"/>
+                                    <t t-set="current_salesperson" t-value="''"/>
+
+                                    <t t-set="all_lines" t-value="doc.target_line_ids if doc.target_type != 'user_product' else doc.salesperson_plan_ids.mapped('product_line_ids')"/>
+
+                                    <t t-foreach="all_lines" t-as="line">
+                                        <t t-if="line.target_amount &gt; 0 or line.target_qty &gt; 0">
+
+                                            <!-- NEW: Salesperson Grouping Sub-header -->
+                                            <t t-if="doc.target_type == 'user_product' and current_salesperson != line.user_plan_id.user_id.name">
+                                                <t t-set="current_salesperson" t-value="line.user_plan_id.user_id.name"/>
+                                                <tr class="bg-salesperson-group">
+                                                    <td colspan="12" class="text-start fw-bold">
+                                                        Salesperson: <span t-esc="current_salesperson"/>
+                                                    </td>
+                                                </tr>
+                                            </t>
+
+                                            <tr>
+                                                <td class="text-center"><span t-esc="sl_no"/></td>
+                                                <td class="text-start bg-name-yellow fw-bold">
+                                                    <t t-if="doc.target_type == 'product'"><span t-esc="line.product_id.name"/></t>
+                                                    <t t-elif="doc.target_type == 'user_product'">
+                                                        <span t-esc="line.product_id.name"/>
+                                                    </t>
+                                                </td>
+
+                                                <td class="text-end"><span t-esc="line.unit_price" t-options='{"widget": "float", "precision": 2}'/></td>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.target_amount == 0 else '' }}">
+                                                    <span t-esc="line.target_amount" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.target_qty == 0 else '' }}">
+                                                    <span t-esc="line.target_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_qty == 0 else '' }}">
+                                                    <span t-esc="line.achieved_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_amount == 0 else '' }}">
+                                                    <span t-esc="line.achieved_amount" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.shortage_qty == 0 else '' }}">
+                                                    <span t-esc="line.shortage_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.achievement_percentage == 0 else '' }}">
+                                                    <span t-esc="line.achievement_percentage * 100" t-options='{"widget": "float", "precision": 2}'/>%
+                                                </td>
+
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.target_margin == 0 else '' }}">
+                                                    <span t-esc="line.target_margin" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_margin == 0 else '' }}">
+                                                    <span t-esc="line.achieved_margin" t-options='{"widget": "float", "precision": 2}'/>
+                                                </td>
+                                                <td t-attf-class="text-end {{ 'bg-lavender' if line.margin_percentage == 0 else '' }}">
+                                                    <span t-esc="line.margin_percentage * 100" t-options='{"widget": "float", "precision": 2}'/>%
+                                                </td>
+
+                                                <t t-set="sl_no" t-value="sl_no + 1"/>
+                                                <t t-set="tot_tgt_amt" t-value="tot_tgt_amt + line.target_amount"/>
+                                                <t t-set="tot_tgt_qty" t-value="tot_tgt_qty + line.target_qty"/>
+                                                <t t-set="tot_ach_qty" t-value="tot_ach_qty + line.achieved_qty"/>
+                                                <t t-set="tot_ach_amt" t-value="tot_ach_amt + line.achieved_amount"/>
+                                                <t t-set="tot_shortage" t-value="tot_shortage + line.shortage_qty"/>
+                                                <t t-set="tot_tgt_margin" t-value="tot_tgt_margin + line.target_margin"/>
+                                                <t t-set="tot_ach_margin" t-value="tot_ach_margin + line.achieved_margin"/>
+                                            </tr>
+                                        </t>
+                                    </t>
+
+                                    <t t-set="total_perc" t-value="(tot_ach_qty / tot_tgt_qty) * 100 if tot_tgt_qty &gt; 0 else 0.0"/>
+                                    <t t-set="total_margin_perc" t-value="(tot_ach_margin / tot_tgt_margin) * 100 if tot_tgt_margin &gt; 0 else 0.0"/>
+
+                                    <tr style="font-weight: bold;" class="bg-excel-blue">
+                                        <td colspan="3" class="text-end pe-3 text-white border-white">Total</td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_tgt_amt" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_tgt_qty" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_ach_qty" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_ach_amt" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_shortage" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="total_perc" t-options='{"widget": "float", "precision": 2}'/>%</td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_tgt_margin" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="tot_ach_margin" t-options='{"widget": "float", "precision": 2}'/></td>
+                                        <td class="text-end text-white border-white"><span t-esc="total_margin_perc" t-options='{"widget": "float", "precision": 2}'/>%</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

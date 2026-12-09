@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 1. LIST VIEW -->
+    <record id="target_achieve_view_tree" model="ir.ui.view">
+        <field name="name">target.achieve.view.list</field>
+        <field name="model">target.achieve</field>
+        <field name="arch" type="xml">
+            <list string="Sales Target Plans">
+                <field name="name"/>
+                <field name="target_type"/>
+                <field name="period_type"/>
+                <field name="year" options="{'format': False}"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- 2. FORM VIEW -->
+    <record id="target_achieve_view_form" model="ir.ui.view">
+        <field name="name">target.achieve.view.form</field>
+        <field name="model">target.achieve</field>
+        <field name="arch" type="xml">
+            <form string="Sales Target Plan">
+                <header>
+                    <button name="action_recalculate_achievement" string="Recalculate" type="object" class="oe_highlight" invisible="state == 'locked'"/>
+                    <button name="action_print_report" string="Print" type="object" class="btn-primary" invisible="state != 'locked'"/>
+                    <button name="action_print_xlsx" string="Export Excel" type="object" class="btn-success" invisible="state != 'locked'"/>
+                    <button name="action_fetch_monthly_targets" string="Fetch Monthly Plans" type="object" class="btn-warning" invisible="period_type != 'yearly' or state == 'locked'"/>
+                    <button name="action_assign_all_salespersons" string="Assign For All" type="object" class="btn-secondary" invisible="target_type not in ('user', 'user_product') or period_type != 'monthly' or state == 'locked'"/>
+                    <button name="action_lock" type="object" icon="fa-lock" class="oe_highlight" invisible="state == 'locked'" title="Lock"/>
+                    <button name="action_unlock" type="object" icon="fa-unlock" class="btn-secondary" invisible="state == 'draft'" title="Unlock"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,locked"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g. 2026 Sales Targets"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Configuration">
+                            <field name="target_type" readonly="1" force_save="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="Time Period">
+                            <field name="period_type" readonly="state == 'locked'"/>
+                            <field name="year" options="{'format': False}" readonly="state == 'locked'"/>
+                            <field name="month" invisible="period_type == 'yearly'" required="period_type == 'monthly'" readonly="state == 'locked'"/>
+                            <field name="date_from" readonly="1" invisible="1"/>
+                            <field name="date_to" readonly="1" invisible="1"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <!-- TAB 1: FLAT LIST -->
+                        <page string="Target Assignments" name="target_lines" invisible="target_type == 'user_product'">
+                            <field name="target_line_ids" readonly="state == 'locked'">
+                                <list editable="bottom">
+                                    <field name="user_id" column_invisible="parent.target_type != 'user'" required="parent.target_type == 'user'"/>
+                                    <field name="team_id" column_invisible="parent.target_type != 'team'" required="parent.target_type == 'team'"/>
+                                    <field name="product_id" column_invisible="parent.target_type != 'product'" required="parent.target_type == 'product'"/>
+
+                                    <field name="month" column_invisible="1"/>
+                                    <field name="unit_price" widget="monetary" column_invisible="parent.target_type != 'product'"/>
+                                    <field name="target_qty" column_invisible="parent.target_type != 'product'" sum="Total Qty"/>
+                                    <field name="achieved_qty" column_invisible="parent.target_type != 'product'" decoration-success="achieved_qty &gt;= target_qty and target_qty &gt; 0" sum="Total Sold"/>
+                                    <field name="shortage_qty" sum="Total Shortage" decoration-danger="shortage_qty &gt; 0" column_invisible="parent.target_type != 'product'"/>
+
+                                    <!-- Columns mapped exclusively to Salesperson (user) target -->
+                                    <field name="achieved_margin" string="Margin" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Margin" optional="hide"/>
+                                    <field name="invoice_count" string="Invoice Count" column_invisible="parent.target_type != 'user'" sum="Total Invoices" optional="hide"/>
+                                    <field name="invoice_amount" string="Invoice Amount" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Invoice Amount" optional="hide"/>
+
+                                    <!-- Toggle Visibility based on Period Type -->
+                                    <field name="target_amount" string="Monthly Target" widget="monetary" sum="Total Monthly Target" column_invisible="parent.period_type == 'yearly'" readonly="parent.target_type == 'product'"/>
+                                    <field name="yearly_target_amount" string="Yearly Target" widget="monetary" decoration-info="1" sum="Total Yearly Target" column_invisible="parent.period_type != 'yearly'"/>
+
+                                    <field name="achieved_amount" string="Current Sales" widget="monetary" decoration-success="achieved_amount &gt; 0 and ((parent.period_type == 'yearly' and achieved_amount &gt;= yearly_target_amount) or (parent.period_type != 'yearly' and achieved_amount &gt;= target_amount))" sum="Total Sales"/>
+                                    <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 1.0" avg="Average %"/>
+
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+
+                        <!-- TAB 2: NESTED POPUP -->
+                        <page string="Salesperson Assignments" name="target_users" invisible="target_type != 'user_product'">
+                            <field name="salesperson_plan_ids" readonly="state == 'locked'">
+                                <list>
+                                    <field name="user_id"/>
+                                    <field name="total_target" widget="monetary" sum="Total Target"/>
+                                    <field name="total_achieved" widget="monetary" decoration-success="total_achieved &gt;= total_target and total_target &gt; 0" sum="Total Sales"/>
+                                    <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 1.0" avg="Average %"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                                <form>
+                                    <sheet>
+                                        <group>
+                                            <field name="plan_id" invisible="1"/>
+                                            <field name="user_id"/>
+                                            <field name="currency_id" invisible="1"/>
+                                        </group>
+                                        <notebook>
+                                            <page string="Product Targets">
+                                                <field name="product_line_ids" class="w-100">
+                                                    <list editable="bottom">
+                                                        <field name="product_id" required="1"/>
+                                                        <field name="month" column_invisible="1"/>
+                                                        <field name="unit_price" widget="monetary"/>
+                                                        <field name="target_qty" sum="Total Qty"/>
+                                                        <field name="achieved_qty" decoration-success="achieved_qty &gt;= target_qty and target_qty &gt; 0" sum="Total Sold"/>
+                                                        <field name="shortage_qty" sum="Total Shortage" decoration-danger="shortage_qty &gt; 0"/>
+
+                                                        <field name="target_amount" string="Monthly Target" widget="monetary" required="parent.parent.period_type == 'monthly'" sum="Total Monthly Target" column_invisible="parent.parent.period_type == 'yearly'" readonly="1"/>
+                                                        <field name="yearly_target_amount" string="Yearly Target" widget="monetary" decoration-info="1" sum="Total Yearly Target" column_invisible="parent.parent.period_type != 'yearly'"/>
+
+                                                        <field name="achieved_amount" string="Current Sales" widget="monetary" decoration-success="achieved_amount &gt;= target_amount and target_amount &gt; 0" sum="Total Sales"/>
+                                                        <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 1.0" avg="Average %"/>
+                                                        <field name="currency_id" column_invisible="1"/>
+                                                    </list>
+                                                </field>
+                                            </page>
+                                        </notebook>
+                                    </sheet>
+                                </form>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- 3. EXCEL REPORT ACTION -->
+    <record id="action_report_target_achieve_xlsx" model="ir.actions.report">
+        <field name="name">Target vs Achievement Excel</field>
+        <field name="model">target.achieve</field>
+        <field name="report_type">xlsx</field>
+        <field name="report_name">sales_target_vs_achievement.report_target_xlsx</field>
+        <field name="binding_model_id" ref="model_target_achieve"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- 4. SEPARATE ACTIONS FOR EACH MENU -->
+    <record id="action_target_user" model="ir.actions.act_window">
+        <field name="name">Salesperson Targets</field>
+        <field name="res_model">target.achieve</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('target_type', '=', 'user')]</field>
+        <field name="context">{'default_target_type': 'user'}</field>
+    </record>
+
+    <record id="action_target_team" model="ir.actions.act_window">
+        <field name="name">Sales Team Targets</field>
+        <field name="res_model">target.achieve</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('target_type', '=', 'team')]</field>
+        <field name="context">{'default_target_type': 'team'}</field>
+    </record>
+
+    <record id="action_target_product" model="ir.actions.act_window">
+        <field name="name">Product Targets</field>
+        <field name="res_model">target.achieve</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('target_type', '=', 'product')]</field>
+        <field name="context">{'default_target_type': 'product'}</field>
+    </record>
+
+    <record id="action_target_user_product" model="ir.actions.act_window">
+        <field name="name">Salesperson by Product</field>
+        <field name="res_model">target.achieve</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('target_type', '=', 'user_product')]</field>
+        <field name="context">{'default_target_type': 'user_product'}</field>
+    </record>
+
+    <!-- 5. MENUS -->
+    <menuitem id="menu_sales_target_root" name="Sales Targets" parent="sale.sale_menu_root" sequence="45"/>
+
+    <menuitem id="menu_target_user" name="Salesperson Targets" parent="menu_sales_target_root" action="action_target_user" sequence="10"/>
+    <!-- <menuitem id="menu_target_team" name="Sales Team Targets" parent="menu_sales_target_root" action="action_target_team" sequence="20"/> -->
+    <menuitem id="menu_target_product" name="Product Targets" parent="menu_sales_target_root" action="action_target_product" sequence="30"/>
+    <menuitem id="menu_target_user_product" name="Salesperson by Product" parent="menu_sales_target_root" action="action_target_user_product" sequence="40"/>
+</odoo>

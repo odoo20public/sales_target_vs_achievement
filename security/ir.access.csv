@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+access_target_achieve_admin,Target Achievement Admin,target.achieve,sales_target_vs_achievement.group_sales_target_admin,crud,
+access_target_user_admin,Target Achievement User Lines Admin,target.achieve.user,sales_target_vs_achievement.group_sales_target_admin,crud,
+access_target_line_admin,Target Achievement Product Lines Admin,target.achieve.line,sales_target_vs_achievement.group_sales_target_admin,crud,
+
+access_target_achieve_user,Target Achievement User,target.achieve,sales_target_vs_achievement.group_sales_target_user,cr,"['|', '|', ('create_uid', '=', user.id), ('target_line_ids.user_id', '=', user.id), ('salesperson_plan_ids.user_id', '=', user.id)]"
+access_target_user_user,Target Achievement Salesperson Lines User,target.achieve.user,sales_target_vs_achievement.group_sales_target_user,cr,"[('user_id', '=', user.id)]"
+access_target_line_user,Target Achievement Product Lines User,target.achieve.line,sales_target_vs_achievement.group_sales_target_user,cr,"['|', ('user_id', '=', user.id), ('user_plan_id.user_id', '=', user.id)]"
