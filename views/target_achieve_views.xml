@@ -41,7 +41,8 @@
                     </div>
                     <group>
                         <group string="Configuration">
-                            <field name="target_type" readonly="1" force_save="1"/>
+                            <!-- Made readonly because the menu click sets it automatically -->
+                            <field name="target_type" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                         </group>
                         <group string="Time Period">
@@ -62,23 +63,37 @@
                                     <field name="team_id" column_invisible="parent.target_type != 'team'" required="parent.target_type == 'team'"/>
                                     <field name="product_id" column_invisible="parent.target_type != 'product'" required="parent.target_type == 'product'"/>
 
+                                    <!-- Hide the month column entirely here to keep it clean -->
                                     <field name="month" column_invisible="1"/>
                                     <field name="unit_price" widget="monetary" column_invisible="parent.target_type != 'product'"/>
                                     <field name="target_qty" column_invisible="parent.target_type != 'product'" sum="Total Qty"/>
-                                    <field name="achieved_qty" column_invisible="parent.target_type != 'product'" decoration-success="achieved_qty &gt;= target_qty and target_qty &gt; 0" sum="Total Sold"/>
+                                    <field name="achieved_qty" column_invisible="parent.target_type != 'product'" decoration-success="achieved_qty &gt;= target_qty" sum="Total Sold"/>
                                     <field name="shortage_qty" sum="Total Shortage" decoration-danger="shortage_qty &gt; 0" column_invisible="parent.target_type != 'product'"/>
 
-                                    <!-- Columns mapped exclusively to Salesperson (user) target -->
-                                    <field name="achieved_margin" string="Margin" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Margin" optional="hide"/>
-                                    <field name="invoice_count" string="Invoice Count" column_invisible="parent.target_type != 'user'" sum="Total Invoices" optional="hide"/>
-                                    <field name="invoice_amount" string="Invoice Amount" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Invoice Amount" optional="hide"/>
+                                    <!-- NEW: The 3 columns mapped exclusively to the Salesperson (user) target -->
+                                    <field name="achieved_margin" string="Margin" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Margin" optional="hide" width="130px"/>
 
-                                    <!-- Toggle Visibility based on Period Type -->
-                                    <field name="target_amount" string="Monthly Target" widget="monetary" sum="Total Monthly Target" column_invisible="parent.period_type == 'yearly'" readonly="parent.target_type == 'product'"/>
-                                    <field name="yearly_target_amount" string="Yearly Target" widget="monetary" decoration-info="1" sum="Total Yearly Target" column_invisible="parent.period_type != 'yearly'"/>
+                                    <!-- NEW: Quotation Target & Achieved before Invoice Count -->
+                                    <field name="quotation_target" string="Quotation Target" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Quotation Target" width="145px"/>
+                                    <field name="quotation_achieved" string="Quotation Achieved" widget="monetary" decoration-success="quotation_achieved &gt;= quotation_target" column_invisible="parent.target_type != 'user'" sum="Total Quotation Achieved" width="150px"/>
 
-                                    <field name="achieved_amount" string="Current Sales" widget="monetary" decoration-success="achieved_amount &gt; 0 and ((parent.period_type == 'yearly' and achieved_amount &gt;= yearly_target_amount) or (parent.period_type != 'yearly' and achieved_amount &gt;= target_amount))" sum="Total Sales"/>
-                                    <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 1.0" avg="Average %"/>
+                                    <field name="invoice_count" string="Invoice Count" column_invisible="parent.target_type != 'user'" sum="Total Invoices" optional="hide" width="115px"/>
+                                    <button name="action_view_invoices"
+                                            type="object"
+                                            icon="fa-external-link"
+                                            title="View Invoices"
+                                            class="btn-link p-0"
+                                            width="35px"
+                                            column_invisible="parent.target_type != 'user'"
+                                            invisible="invoice_count == 0"/>
+                                    <field name="invoice_amount" string="Invoice Amount" widget="monetary" column_invisible="parent.target_type != 'user'" sum="Total Invoice Amount" optional="hide" width="145px"/>
+
+                                    <!-- FIX: Toggle Visibility based on Period Type -->
+                                    <field name="target_amount" string="Monthly Target" widget="monetary" sum="Total Monthly Target" column_invisible="parent.period_type == 'yearly'" readonly="parent.target_type == 'product'" width="150px"/>
+                                    <field name="yearly_target_amount" string="Yearly Target" widget="monetary" decoration-info="1" sum="Total Yearly Target" column_invisible="parent.period_type != 'yearly'" width="150px"/>
+
+                                    <field name="achieved_amount" string="Current Sales" widget="monetary" decoration-success="achieved_amount &gt;= target_amount" sum="Total Sales" width="145px"/>
+                                    <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 100" avg="Average %" width="115px"/>
 
                                     <field name="currency_id" column_invisible="1"/>
                                 </list>
@@ -91,14 +106,13 @@
                                 <list>
                                     <field name="user_id"/>
                                     <field name="total_target" widget="monetary" sum="Total Target"/>
-                                    <field name="total_achieved" widget="monetary" decoration-success="total_achieved &gt;= total_target and total_target &gt; 0" sum="Total Sales"/>
-                                    <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 1.0" avg="Average %"/>
-                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="total_achieved" widget="monetary" decoration-success="total_achieved &gt;= total_target" sum="Total Sales"/>
+                                    <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 100" avg="Average %"/>
+                                    <field name="currency_id"/>
                                 </list>
                                 <form>
                                     <sheet>
                                         <group>
-                                            <field name="plan_id" invisible="1"/>
                                             <field name="user_id"/>
                                             <field name="currency_id" invisible="1"/>
                                         </group>
@@ -110,14 +124,14 @@
                                                         <field name="month" column_invisible="1"/>
                                                         <field name="unit_price" widget="monetary"/>
                                                         <field name="target_qty" sum="Total Qty"/>
-                                                        <field name="achieved_qty" decoration-success="achieved_qty &gt;= target_qty and target_qty &gt; 0" sum="Total Sold"/>
+                                                        <field name="achieved_qty" decoration-success="achieved_qty &gt;= target_qty" sum="Total Sold"/>
                                                         <field name="shortage_qty" sum="Total Shortage" decoration-danger="shortage_qty &gt; 0"/>
 
                                                         <field name="target_amount" string="Monthly Target" widget="monetary" required="parent.parent.period_type == 'monthly'" sum="Total Monthly Target" column_invisible="parent.parent.period_type == 'yearly'" readonly="1"/>
                                                         <field name="yearly_target_amount" string="Yearly Target" widget="monetary" decoration-info="1" sum="Total Yearly Target" column_invisible="parent.parent.period_type != 'yearly'"/>
 
-                                                        <field name="achieved_amount" string="Current Sales" widget="monetary" decoration-success="achieved_amount &gt;= target_amount and target_amount &gt; 0" sum="Total Sales"/>
-                                                        <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 1.0" avg="Average %"/>
+                                                        <field name="achieved_amount" string="Current Sales" widget="monetary" decoration-success="achieved_amount &gt;= target_amount" sum="Total Sales"/>
+                                                        <field name="achievement_percentage" widget="percentage" decoration-success="achievement_percentage &gt;= 100" avg="Average %"/>
                                                         <field name="currency_id" column_invisible="1"/>
                                                     </list>
                                                 </field>
@@ -133,18 +147,15 @@
             </form>
         </field>
     </record>
-
-    <!-- 3. EXCEL REPORT ACTION -->
     <record id="action_report_target_achieve_xlsx" model="ir.actions.report">
         <field name="name">Target vs Achievement Excel</field>
         <field name="model">target.achieve</field>
         <field name="report_type">xlsx</field>
+        <!-- This name MUST match your Python _name: 'report.sales_target_vs_achievement.report_target_xlsx' -->
         <field name="report_name">sales_target_vs_achievement.report_target_xlsx</field>
-        <field name="binding_model_id" ref="model_target_achieve"/>
-        <field name="binding_type">report</field>
+        <field name="report_file">Target_Achievement</field>
     </record>
-
-    <!-- 4. SEPARATE ACTIONS FOR EACH MENU -->
+    <!-- 3. SEPARATE ACTIONS FOR EACH MENU -->
     <record id="action_target_user" model="ir.actions.act_window">
         <field name="name">Salesperson Targets</field>
         <field name="res_model">target.achieve</field>
@@ -177,11 +188,13 @@
         <field name="context">{'default_target_type': 'user_product'}</field>
     </record>
 
-    <!-- 5. MENUS -->
+    <!-- 4. MENUS -->
+    <!-- Parent Menu on Navbar -->
     <menuitem id="menu_sales_target_root" name="Sales Targets" parent="sale.sale_menu_root" sequence="45"/>
 
+    <!-- Dropdown Menus -->
     <menuitem id="menu_target_user" name="Salesperson Targets" parent="menu_sales_target_root" action="action_target_user" sequence="10"/>
-    <!-- <menuitem id="menu_target_team" name="Sales Team Targets" parent="menu_sales_target_root" action="action_target_team" sequence="20"/> -->
+<!--    <menuitem id="menu_target_team" name="Sales Team Targets" parent="menu_sales_target_root" action="action_target_team" sequence="20"/>-->
     <menuitem id="menu_target_product" name="Product Targets" parent="menu_sales_target_root" action="action_target_product" sequence="30"/>
     <menuitem id="menu_target_user_product" name="Salesperson by Product" parent="menu_sales_target_root" action="action_target_user_product" sequence="40"/>
 </odoo>

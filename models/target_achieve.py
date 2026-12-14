@@ -310,6 +310,14 @@ class TargetAchieveLine(models.Model):
     yearly_target_amount = fields.Monetary(string="Total Monthly Targets (Year)",
                                            compute='_compute_yearly_target_amount')
 
+    # Quotation Target & Achieved (Salesperson Target)
+    quotation_target = fields.Monetary(string="Quotation Target", default=0.0)
+    quotation_achieved = fields.Monetary(
+        string="Quotation Achieved",
+        compute='_compute_achieved_amount',
+        store=True,
+    )
+
     @api.onchange('product_id')
     def _onchange_product_id(self):
         """ Automatically fetch the sales price from the product """
@@ -356,6 +364,7 @@ class TargetAchieveLine(models.Model):
                 rec.invoice_count = 0
                 rec.invoice_amount = 0.0
                 rec.margin_percentage = 0.0
+                rec.quotation_achieved = 0.0
                 continue
 
             y = int(plan.year)
@@ -369,17 +378,28 @@ class TargetAchieveLine(models.Model):
 
             total_sales = total_qty = 0.0
             total_margin = 0.0
+            total_quotation = 0.0
             invoice_count = 0
             invoice_amount = 0.0
 
             if rec.target_id:
                 if plan.target_type == 'user' and rec.user_id:
                     orders = self.env['sale.order'].search([
-                        ('user_id', '=', rec.user_id.id), ('state', 'in', ['sale', 'done']),
-                        ('date_order', '>=', calc_date_from), ('date_order', '<=', calc_date_to)
+                        ('user_id', '=', rec.user_id.id),
+                        ('state', 'in', ['sale', 'done']),
+                        ('date_order', '>=', calc_date_from),
+                        ('date_order', '<=', calc_date_to)
                     ])
                     total_sales = sum(orders.mapped('amount_untaxed'))
                     total_margin = sum(orders.mapped('margin'))
+
+                    quotations = self.env['sale.order'].search([
+                        ('user_id', '=', rec.user_id.id),
+                        ('state', 'in', ['draft', 'sent']),
+                        ('date_order', '>=', calc_date_from),
+                        ('date_order', '<=', calc_date_to),
+                    ])
+                    total_quotation = sum(quotations.mapped('amount_untaxed'))
 
                     invoices = orders.mapped('invoice_ids').filtered(
                         lambda inv: inv.move_type == 'out_invoice'
@@ -420,6 +440,7 @@ class TargetAchieveLine(models.Model):
             rec.achieved_margin = total_margin
             rec.invoice_count = invoice_count
             rec.invoice_amount = invoice_amount
+            rec.quotation_achieved = total_quotation
 
             if plan.target_type in ['product', 'user_product']:
                 rec.achievement_percentage = (total_qty / rec.target_qty) if rec.target_qty > 0 else 0.0
@@ -462,7 +483,39 @@ class TargetAchieveLine(models.Model):
 
             rec.yearly_target_amount = total
 
+    def action_view_invoices(self):
+        self.ensure_one()
+        plan = self.target_id if self.target_id else self.user_plan_id.plan_id
+        if not plan or not plan.year or not self.user_id:
+            return False
 
+        y = int(plan.year)
+        if plan.period_type == 'monthly' and self.month:
+            m = int(self.month)
+            calc_date_from = date(y, m, 1)
+            calc_date_to = date(y, m, calendar.monthrange(y, m)[1])
+        else:
+            calc_date_from = date(y, 1, 1)
+            calc_date_to = date(y, 12, 31)
+
+        orders = self.env['sale.order'].search([
+            ('user_id', '=', self.user_id.id),
+            ('state', 'in', ['sale', 'done']),
+            ('date_order', '>=', calc_date_from),
+            ('date_order', '<=', calc_date_to),
+        ])
+        invoices = orders.mapped('invoice_ids').filtered(
+            lambda inv: inv.move_type == 'out_invoice' and inv.state == 'posted'
+        )
+
+        return {
+            'name': _('Invoices - %s', self.user_id.name),
+            'type': 'ir.actions.act_window',
+            'res_model': 'account.move',
+            'view_mode': 'list,form',
+            'domain': [('id', 'in', invoices.ids)],
+            'context': {'create': False},
+        }
 
 # ==========================================
 # 2. REPORT PARSERS
@@ -846,3 +899,4 @@ class TargetAchieveXlsx(models.AbstractModel):
                 sheet.write(row, c, grand_tgt, foot_num_lav if grand_tgt == 0 else foot_num_dark)
                 sheet.write(row, c + 1, grand_ach, foot_num_lav if grand_ach == 0 else foot_num_dark)
                 sheet.write(row, c + 2, grand_perc, foot_perc_lav if grand_perc == 0 else foot_perc_dark)
+
