@@ -1,4 +1,6 @@
 import calendar
+import io
+import xlsxwriter
 from datetime import date
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
@@ -111,7 +113,36 @@ class TargetAchieve(models.Model):
 
     def action_print_xlsx(self):
         self.ensure_one()
-        return self.env.ref('sales_target_vs_achievement.action_report_target_achieve_xlsx').report_action(self)
+        output = io.BytesIO()
+        workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+        self.env['report.sales_target_vs_achievement.report_target_xlsx'].generate_xlsx_report(
+            workbook, {}, self
+        )
+        workbook.close()
+
+        filename = f"Target_Achievement_{self.year or 'Report'}.xlsx"
+
+        # Remove previous export attachment for this record
+        self.env['ir.attachment'].search([
+            ('res_model', '=', self._name),
+            ('res_id', '=', self.id),
+            ('name', 'like', 'Target_Achievement_%'),
+        ]).unlink()
+
+        attachment = self.env['ir.attachment'].create({
+            'name': filename,
+            'type': 'binary',
+            'raw': output.getvalue(),
+            'res_model': self._name,
+            'res_id': self.id,
+            'mimetype': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        })
+
+        return {
+            'type': 'ir.actions.act_url',
+            'url': f'/web/content/{attachment.id}?download=true',
+            'target': 'self',
+        }
 
     @api.constrains('target_type', 'period_type', 'year', 'month')
     def _check_unique_target_plan(self):

@@ -140,7 +140,7 @@
                                                         <span t-esc="line.target_qty" t-options='{"widget": "float", "precision": 2}'/>
                                                     </td>
                                                     <td t-attf-class="text-end {{ 'bg-lavender' if line.achieved_qty == 0 else '' }}">
-                                                        <span t-esc="line.achieved_qty" t-options='{"widget": "float", "precision": 2}'/>
+                                                        <span t-out="line.achieved_qty" t-options='{"widget": "float", "precision": 2}'/>
                                                     </td>
                                                     <td t-attf-class="text-end {{ 'bg-lavender' if line.shortage_qty == 0 else '' }}">
                                                         <span t-esc="line.shortage_qty" t-options='{"widget": "float", "precision": 2}'/>
