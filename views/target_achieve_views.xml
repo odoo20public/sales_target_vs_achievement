@@ -151,9 +151,8 @@
         <field name="name">Target vs Achievement Excel</field>
         <field name="model">target.achieve</field>
         <field name="report_type">xlsx</field>
-        <!-- This name MUST match your Python _name: 'report.sales_target_vs_achievement.report_target_xlsx' -->
         <field name="report_name">sales_target_vs_achievement.report_target_xlsx</field>
-        <field name="report_file">Target_Achievement</field>
+        <field name="print_report_name">'Target_Achievement'</field>
     </record>
     <!-- 3. SEPARATE ACTIONS FOR EACH MENU -->
     <record id="action_target_user" model="ir.actions.act_window">

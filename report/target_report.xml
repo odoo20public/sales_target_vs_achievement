@@ -13,25 +13,19 @@
         <field name="header_spacing">8</field>
     </record>
 
-
     <record id="action_report_target_achieve_portrait" model="ir.actions.report">
         <field name="name">Target vs Achievement</field>
         <field name="model">target.achieve</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">sales_target_vs_achievement.report_target_portrait</field>
-        <field name="binding_model_id" ref="model_target_achieve"/>
-        <field name="binding_type">report</field>
     </record>
 
-
     <record id="action_report_target_achieve_landscape" model="ir.actions.report">
-        <field name="name">Target vs Achievement Landscape</field>
+        <field name="name">Target vs Achievement</field>
         <field name="model">target.achieve</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">sales_target_vs_achievement.report_target_landscape</field>
         <field name="paperformat_id" ref="paperformat_target_landscape"/>
-        <field name="binding_model_id" ref="model_target_achieve"/>
-        <field name="binding_type">report</field>
     </record>
 
     <template id="report_target_portrait">
